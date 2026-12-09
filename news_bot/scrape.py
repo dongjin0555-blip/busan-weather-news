@@ -70,10 +70,18 @@ def _strip_noise(s):
     return s
 
 
+_MONEY = re.compile(r"\d[\d,.]*\s?(?:조|억|천만|백만|만)\s?원?")
+
+
+def _is_aid(title):
+    """금액이 들어간 지원·복구비·예산 제목 (예: '특별교부세 10억 긴급 지원')."""
+    return bool(_MONEY.search(title)) and any(w in title for w in C.AID_WORDS) and "피해액" not in title
+
+
 def title_ok(title):
     """제목에 제외어가 없는지만 확인 (저장된 기사 재점검용: 제외어 목록이 늘어나면 예전 기사도 정리)."""
     t = _strip_noise(title)
-    return not any(w in t for w in C.EXCLUDE + C.TITLE_EXCLUDE)
+    return not any(w in t for w in C.EXCLUDE + C.TITLE_EXCLUDE) and not _is_aid(t)
 
 
 def _fire_ok(c, text):
@@ -103,6 +111,8 @@ def classify(title, desc=""):
     if gs_gn and "고성" in body and "경남" not in strong and "경남" not in weak and not (elsewhere or other_title):
         weak.append("경남")  # 타 지역 송고면 본문 지명 무시
     ex = next((w for w in C.EXCLUDE if w in text), None) or next((w for w in C.TITLE_EXCLUDE if w in _strip_noise(title)), None)
+    if not ex and _is_aid(title):
+        ex = "금액·지원"
     a = [k for k in C.CAUSE if k in text]
     b = [k for k in C.DAMAGE if k in text]
     c = [k for k in C.NEEDS_DATA if k in text]
